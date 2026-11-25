@@ -1,178 +1,487 @@
 /* ═══════════════════════════════════════════════════════════════════
    BOOT SCREEN — classes prefixed bt-
-   Navy desktop + Win98 "cloak.exe" dialog over the app.
+   The landing hero's scene (shared .scene variables + components/scene)
+   with a smaller, higher wordmark. The launch pill's centre line (--cta-cy)
+   is the progress bar's centre line, so the landing button morphs into it.
+   Nothing important sits in the top-left ~420x260 corner, where the
+   browser's camera permission popup appears.
    ═══════════════════════════════════════════════════════════════════ */
 
 .bt {
-  --bt-grid: rgba(158, 192, 255, 0.1);
+  --p: 0;                                   /* progress 0..1, driven by GSAP */
+  --hands-w: min(calc((100vw - var(--D)) / 2 - 3.2vw), 40svh, 460px);
   position: fixed;
   inset: 0;
   z-index: 60;
-  display: grid;
-  place-items: center;
   overflow: hidden;
-  padding: 16px;
   background:
-    linear-gradient(var(--bt-grid) 1px, transparent 1px) 0 0 / 48px 48px,
-    linear-gradient(90deg, var(--bt-grid) 1px, transparent 1px) 0 0 / 48px 48px,
-    radial-gradient(ellipse at 50% 40%, #12208F 0%, var(--navy) 55%, var(--abyss) 100%);
+    linear-gradient(var(--lp-grid) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, var(--lp-grid) 1px, transparent 1px) 0 0 / 48px 48px,
+    var(--bg-radial);
+  color: var(--white);
   font-family: var(--font-ui);
-}
-
-.bt-globe {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: min(900px, 130vw);
-  opacity: 0.45;
-  translate: -50% -50%;
-  pointer-events: none;
+  line-height: 1.15;
 }
 
 .bt-flash {
   position: absolute;
   inset: 0;
-  z-index: 2;
   background: var(--white);
   opacity: 0;
   pointer-events: none;
 }
 
-.bt-dialog {
+/* ── Wordmark: 65% of the hero logo, a little higher ─────────────── */
+.bt-logo {
+  position: absolute;
+  top: calc(var(--cy) - var(--D) * var(--boot-lift));
+  left: var(--cx);
+  width: calc(var(--logo-w) * var(--boot-k));
+  margin: calc(var(--logo-w) * var(--boot-k) * -0.235) 0 0 calc(var(--logo-w) * var(--boot-k) / -2);
+}
+
+.bt .lp-halo {
+  top: calc(var(--cy) - var(--D) * var(--boot-lift));
+  width: calc(var(--logo-w) * var(--boot-k) * 1.08);
+  height: calc(var(--logo-w) * var(--boot-k) * 0.44);
+  margin: calc(var(--logo-w) * var(--boot-k) * -0.22) 0 0 calc(var(--logo-w) * var(--boot-k) * -0.54);
+}
+
+/* ── Progress bar (the launch pill, grown into a track) ──────────── */
+.bt .bt-bar {
+  position: absolute;
+  top: var(--cta-cy);
+  left: 50%;
+  width: var(--bar-w);
+  height: var(--bar-h);
+  min-height: 0;
+  margin: calc(var(--bar-h) / -2) 0 0 calc(var(--bar-w) / -2);
+  padding: 0;
+  border: 3px solid var(--white);
+  border-radius: var(--radius-pill);
+  background: #07104A;
+  box-shadow: var(--shadow-hard), var(--outline-abyss);
+}
+
+/* soft cobalt glow, like the launch button's */
+.bt .bt-bar::before {
+  position: absolute;
+  inset: -14px -20px;
+  z-index: -1;
+  border-radius: var(--radius-pill);
+  background: rgba(79, 109, 255, 0.85);
+  filter: blur(22px);
+  opacity: 0.55;
+  content: "";
+  pointer-events: none;
+}
+
+.bt .bt-bar--start {
+  font-size: calc(var(--btn-h) * 0.3);
+  background: var(--gel-blue);
+}
+
+.bt .bt-bar--start::before {
+  animation: bt-glow 2.4s ease-in-out infinite;
+}
+
+.bt-bar__track {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  border-radius: inherit;
+  background: linear-gradient(180deg, #040A34 0%, #0B1470 55%, #040A34 100%);
+}
+
+/* the fill is clipped to --p of the track, so the segments never stretch */
+.bt-bar__clip {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  width: calc((100cqw - 10px) * var(--p));
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+}
+
+.bt-bar__clip::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 5px;
+  background: var(--white);
+  box-shadow: 0 0 14px 4px rgba(255, 255, 255, 0.85);
+  content: "";
+}
+
+/* small gel segments, cobalt to ice across the whole track */
+.bt-bar__fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(100cqw - 10px);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0.1) 46%, rgba(6, 12, 60, 0.22) 54%, rgba(6, 12, 60, 0) 100%),
+    linear-gradient(90deg, #2540D9 0%, #4F6DFF 45%, var(--ice) 100%);
+  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 14px, transparent 14px 18px);
+  mask-image: repeating-linear-gradient(90deg, #000 0 14px, transparent 14px 18px);
+}
+
+.bt-bar__gloss {
+  position: absolute;
+  inset: 3px 12px auto;
+  height: 38%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+
+.bt-pct {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--bar-h) * 0.35);
+  translate: 0 -50%;
+  font-size: calc(var(--bar-h) * 0.56);
+  line-height: 1;
+  text-shadow: 0 0 5px var(--abyss), 1px 1px 0 var(--abyss), -1px 1px 0 var(--abyss);
+}
+
+/* ── Status, calm line, cancel ───────────────────────────────────── */
+.bt-under {
+  position: absolute;
+  top: calc(var(--cta-cy) + var(--bar-h) / 2 + 14px);
+  right: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 16px;
+  text-align: center;
+}
+
+/* soft dark backing: the text crosses the globe's rim and the floor lines */
+.bt-under::before {
+  position: absolute;
+  top: -8px;
+  right: 50%;
+  bottom: -6px;
+  width: min(720px, 96vw);
+  translate: 50% 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(6, 12, 60, 0.78), rgba(6, 12, 60, 0));
+  content: "";
+  pointer-events: none;
+}
+
+.bt-under > * {
   position: relative;
-  width: min(580px, 100%);
+}
+
+/* full-width lines: the box must not depend on the typewriter's width */
+.bt-under > p {
+  align-self: stretch;
+}
+
+.bt-status {
+  min-height: 1.15em;
+  color: var(--ice);
+  font-size: clamp(22px, 3svh, 28px);
+  text-shadow: 0 0 6px var(--abyss);
+}
+
+.bt-type {
+  display: inline-block;
+  overflow: hidden;
+  max-width: 100%;
+  vertical-align: bottom;
+  white-space: nowrap;
+  width: calc(var(--n) * 1ch);
+  animation: bt-type calc(var(--n) * 22ms) steps(var(--n), end) both;
+}
+
+.bt-sub {
+  color: rgba(158, 192, 255, 0.72);
+  font-size: clamp(18px, 2.4svh, 22px);
+  text-shadow: 0 0 6px var(--abyss);
+}
+
+.bt-cancel {
+  min-height: 36px;
+  margin-top: 2px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--ice);
+  font: inherit;
+  font-size: 22px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.bt-cancel:hover {
+  color: var(--white);
+}
+
+.bt-cancel:focus-visible,
+.bt-panel__skip:focus-visible {
+  outline: 3px dashed var(--white);
+  outline-offset: 3px;
+}
+
+/* ── Permission hint: beside the browser popup, never under it ───── */
+.bt-hint {
+  position: absolute;
+  top: 20px;
+  left: 440px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 2px 16px 2px 12px;
+  border-radius: var(--radius-pill);
+  background: rgba(6, 12, 60, 0.6);
+  color: var(--white);
+  font-size: 26px;
+  text-shadow: 0 0 8px var(--abyss), 1px 1px 0 var(--abyss);
+  animation: bt-fade 0.4s ease both;
+}
+
+.bt-hint__arrow {
+  display: block;
+  font-size: 40px;
+  line-height: 1;
+  animation: bt-nudge 1s ease-in-out infinite;
+}
+
+/* ── boot.log (same family as the landing's cloak.exe window) ────── */
+.bt-log {
+  position: absolute;
+  top: max(300px, calc(var(--cy) - var(--D) * 0.1));
+  left: clamp(16px, 2.2vw, 48px);
+  width: min(clamp(250px, 21vw, 340px), calc((100vw - var(--D)) / 2 - 3.4vw));
+  rotate: -4deg;
   box-shadow:
     inset -1px -1px var(--win-dark),
     inset 1px 1px var(--win-light),
     inset -2px -2px var(--win-shadow),
     inset 2px 2px var(--white),
     var(--shadow-hard-lg);
-  transform-origin: 50% 50%;
 }
 
-.bt-dialog .w98-titlebar__text {
-  font-size: 22px;
-}
-
-.bt-body {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 18px 18px 16px;
-  font-size: 23px;
-  line-height: 1.15;
-}
-
-.bt-intro,
-.bt-error {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-}
-
-.bt-intro__icon,
-.bt-error__icon {
-  flex: 0 0 auto;
-  width: 36px;
-}
-
-.bt-error__text {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.bt-muted {
-  color: #303030;
-}
-
-/* Terminal: lines type out as each real task starts */
-.bt-terminal {
-  min-height: 132px;
-  padding: 12px 14px;
+.bt-log .w98-window__body {
+  padding: 10px 12px 12px;
   background: var(--black);
   color: var(--mint);
-  font-size: 22px;
-  line-height: 1.25;
-  list-style: none;
-  box-shadow:
-    inset 1px 1px var(--win-dark),
-    inset -1px -1px var(--white),
-    inset 2px 2px var(--win-shadow),
-    inset -2px -2px var(--win-light);
 }
 
-.bt-line {
+.bt-log .w98-titlebar__text {
+  font-size: 20px;
+}
+
+.bt-log__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  list-style: none;
+  font-size: 20px;
+  line-height: 1.1;
+}
+
+.bt-log__row {
+  display: grid;
+  grid-template-columns: 1.1em minmax(0, 1fr) auto;
+  gap: 6px;
+  color: rgba(158, 192, 255, 0.45);
+  transition: color var(--dur-med) linear;
+}
+
+.bt-log__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.bt-line__lead {
-  display: inline-block;
-  overflow: hidden;
-  vertical-align: bottom;
-  width: calc(var(--n) * 1ch);
-  animation: bt-type calc(var(--n) * 16ms) steps(var(--n), end) both;
-}
-
-.bt-line__status {
-  animation: bt-appear 1ms linear both;
-  animation-delay: calc(var(--n, 30) * 16ms);
-}
-
-.bt-line--active .bt-line__status {
+.bt-log__row--active {
   color: var(--ice);
-  animation: bt-blink 1s steps(2, start) infinite;
+  animation: bt-pulse 1.1s ease-in-out infinite;
 }
 
-.bt-line--ok .bt-line__status {
-  color: var(--white);
+.bt-log__row--ok {
+  color: var(--mint);
 }
 
-.bt-line--fail .bt-line__status {
+.bt-log__row--fail {
   color: var(--hot-magenta);
 }
 
-.bt-line--idle {
-  color: var(--ice);
+/* ── Hand art (right): dim, glows with progress, flashes on camera ─ */
+.bt-hands {
+  position: absolute;
+  top: var(--cy);
+  right: 2.2vw;
+  width: var(--hands-w);
+  margin-top: calc(var(--hands-w) * -0.376);
+  opacity: calc(0.28 + var(--p) * 0.62);
+  filter: brightness(calc(0.8 + var(--p) * 0.4 + var(--flash, 0) * 1.1));
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
 }
 
+.bt-hands img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ── Error: flat frosted-glass panel over the scene ──────────────── */
+.bt-panel {
+  position: absolute;
+  top: max(276px, calc(var(--cy) - 130px));
+  left: 50%;
+  width: min(560px, calc(100vw - 32px));
+  padding: 26px 30px 20px;
+  translate: -50% 0;
+  border: 2px solid rgba(158, 192, 255, 0.6);
+  border-radius: var(--radius-panel);
+  background: rgba(6, 12, 60, 0.6);
+  box-shadow: 0 18px 60px rgba(6, 12, 60, 0.55);
+  text-align: center;
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  animation: bt-fade 0.3s ease both;
+}
+
+.bt-panel__title {
+  font-family: var(--font-display);
+  font-size: clamp(18px, 2.6svh, 26px);
+  font-weight: 900;
+  line-height: 1.1;
+  text-shadow: 3px 3px 0 var(--abyss);
+}
+
+.bt-panel__text {
+  margin-top: 12px;
+  color: #E6EEFF;
+  font-size: 26px;
+  text-wrap: balance;
+}
+
+.bt-panel__detail,
+.bt-panel__code {
+  margin-top: 8px;
+  color: rgba(158, 192, 255, 0.7);
+  font-size: 20px;
+}
+
+.bt-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 14px;
+  margin-top: 20px;
+}
+
+.bt-panel__btn {
+  min-height: 52px;
+  padding: 0 26px;
+  font-size: 15px;
+}
+
+.bt-panel__skip {
+  margin-top: 14px;
+  border: 0;
+  background: none;
+  color: var(--ice);
+  font: inherit;
+  font-size: 22px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+/* ── Keyframes ───────────────────────────────────────────────────── */
 @keyframes bt-type {
   from { width: 0; }
 }
 
-@keyframes bt-appear {
-  from { visibility: hidden; }
+@keyframes bt-fade {
+  from { opacity: 0; }
 }
 
-@keyframes bt-blink {
-  to { visibility: hidden; }
+@keyframes bt-pulse {
+  50% { opacity: 0.45; }
 }
 
-.bt-progress {
-  height: 30px;
+@keyframes bt-nudge {
+  50% { translate: -10px 0; }
 }
 
-.bt-buttons {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
+@keyframes bt-nudge-up {
+  50% { translate: 0 -10px; }
 }
 
-.bt-buttons .w98-btn {
-  min-width: 110px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bt-line__lead,
-  .bt-line__status,
-  .bt-line--active .bt-line__status {
-    animation: none;
+@keyframes bt-glow {
+  50% {
+    opacity: 0.95;
+    transform: scale(1.05);
   }
 }
 
-@media (max-width: 520px) {
-  .bt-terminal {
-    overflow-x: auto;
-    font-size: 19px;
+/* ── Responsive ──────────────────────────────────────────────────── */
+/* No room beside the globe: boot.log and the hands go (like the landing's
+   window); the logo, bar, status line and error panel stay. */
+@media (max-width: 1100px) {
+  .bt-log,
+  .bt-hands {
+    display: none;
+  }
+}
+
+/* Short screens: the calm line goes first */
+@media (max-height: 799px) {
+  .bt-sub {
+    display: none;
+  }
+}
+
+@media (max-width: 1000px) {
+  .bt-hint {
+    top: 16px;
+    left: 50%;
+    translate: -50% 0;
+  }
+
+  .bt-hint__arrow {
+    rotate: 90deg;
+    animation-name: bt-nudge-up;
+  }
+}
+
+@media (max-width: 760px) {
+  .bt-panel {
+    padding: 22px 18px 16px;
+  }
+
+  .bt-panel__text {
+    font-size: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bt-type,
+  .bt-log__row--active,
+  .bt-hint__arrow,
+  .bt .bt-bar--start::before {
+    animation: none;
+  }
+
+  .bt-log__row {
+    transition: none;
   }
 }

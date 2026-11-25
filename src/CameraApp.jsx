@@ -95,7 +95,10 @@ export default function CameraApp() {
   const navigate = useNavigate()
   // Arrived via the landing page's launch button (that click is the action)
   const [launched] = useState(() => Boolean(location.state?.launch))
+  // ... and the landing page already played the logo / button morph
+  const [handoff] = useState(() => Boolean(location.state?.handoff))
   const [bootRequested, setBootRequested] = useState(launched)
+  const [modelSkipped, setModelSkipped] = useState(false)
   const [minElapsed, setMinElapsed] = useState(false)
   const [pipelineInfo, setPipelineInfo] = useState({ ready: false, failed: 0 })
   const [bootDone, setBootDone] = useState(false)
@@ -166,6 +169,9 @@ export default function CameraApp() {
     setBootRequested(true)
     startCamera()
   }, [startCamera])
+  // Hand model failed: retry the download, or go on without hand tracking
+  // (the filters still work; the app then shows its tracking banner)
+  const skipModel = useCallback(() => setModelSkipped(true), [])
 
   // Arrived from the landing launch button: that click is the user action.
   // Consume the flag so a reload does not start the camera on its own.
@@ -604,13 +610,13 @@ export default function CameraApp() {
       id: 'model',
       label: 'loading hand model',
       state: modelState,
-      detail: modelState === 'active' ? 'loading' : modelState === 'fail' ? 'failed (filters still work)' : undefined,
+      detail: modelState === 'active' ? 'loading' : undefined,
     },
     {
       id: 'camera',
       label: 'requesting camera permission',
       state: cameraState,
-      detail: cameraState === 'fail' ? 'denied' : undefined,
+      detail: cameraState === 'fail' ? 'failed' : undefined,
     },
     {
       id: 'shaders',
@@ -621,43 +627,38 @@ export default function CameraApp() {
     { id: 'frame', label: 'camera ready', state: frameState },
   ]
   const bootProgress = bootLines.filter((l) => l.state === 'ok' || l.state === 'fail').length
-  const bootReady = bootRequested && (isTrackingReady || Boolean(trackingError))
+  // A failed hand model holds the boot on the error panel (retry / back) until
+  // the user chooses to go on without hand tracking.
+  const modelFailed = Boolean(trackingError) && bootRequested && !modelSkipped && !bootDone
+  const bootReady = bootRequested && (isTrackingReady || (Boolean(trackingError) && modelSkipped))
     && pipelineInfo.ready && isVideoReady && minElapsed
-  const bootPhase = cameraStatus === 'error' ? 'error' : bootRequested ? 'boot' : 'idle'
-  const overlayOpen = !bootDone || cameraStatus === 'error'
+  const bootPhase = cameraStatus === 'error' || modelFailed ? 'error' : bootRequested ? 'boot' : 'idle'
+  const overlayOpen = !bootDone || cameraStatus === 'error' || modelFailed
 
   useEffect(() => {
     overlayOpenRef.current = overlayOpen
   }, [overlayOpen])
 
-  // Boot dialog entrance (white flash fades out when coming from launch)
-  useGSAP(() => {
-    const mm = gsap.matchMedia()
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
-      if (launchedRef.current) {
-        gsap.fromTo('.bt-flash', { opacity: 1 }, { opacity: 0, duration: 0.7, ease: 'power2.out' })
-        gsap.from('.bt-globe', { scale: 2.6, duration: 1, ease: 'power3.out' })
-      }
-      gsap.from('.bt-dialog', { scale: 0.7, opacity: 0, duration: 0.45, ease: 'back.out(1.7)', delay: 0.15 })
-    }, rootRef.current)
-    return () => mm.revert()
-  }, { scope: rootRef })
-
-  // Boot exit: dialog collapses, then the app frames slide and scale in
+  // Boot exit (the entrance lives in BootScreen): the bar finishes filling,
+  // a short white flash, then the globe zooms and dissolves into the app
+  // while the app frames slide and scale in. Reduced motion: a plain fade.
   useGSAP(() => {
     if (!bootReady || bootDone) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setBootDone(true)
+      gsap.to('.bt', { opacity: 0, duration: 0.25, ease: 'none', onComplete: () => setBootDone(true) })
       return
     }
     const tl = gsap.timeline({ onComplete: () => setBootDone(true) })
-    tl.to('.bt-dialog', { scaleY: 0.03, duration: 0.22, ease: 'power2.in' })
-      .to('.bt-dialog', { scaleX: 0, opacity: 0, duration: 0.16, ease: 'power2.in' })
-      .to('.bt-globe', { scale: 1.8, opacity: 0, duration: 0.45, ease: 'power2.in' }, 0)
-      .to('.bt', { opacity: 0, duration: 0.3, ease: 'none' }, 0.3)
+    tl.to({}, { duration: 0.5 }) // let the bar reach 100%
+      .to('.bt-flash', { opacity: 0.85, duration: 0.1, ease: 'none' })
+      .to('.bt .lp-ring', { scale: 1.12, duration: 0.3, ease: 'power2.out' }, '<')
+      .to('.bt-flash', { opacity: 0, duration: 0.25, ease: 'power1.out' }, '>')
+      .to('.bt .lp-hero__globe', { scale: 3.2, opacity: 0, duration: 0.55, ease: 'power2.in' }, '<')
+      .to('.bt-logo, .bt-halo, .bt-under, .bt-bar, .bt-side, .bt .lp-ring', { opacity: 0, duration: 0.3, ease: 'power1.in' }, '<')
+      .to('.bt', { opacity: 0, duration: 0.3, ease: 'none' }, '>-0.25')
       .from('[data-boot-in]', {
         opacity: 0, y: 48, scale: 0.92, duration: 0.6, stagger: { amount: 0.6 }, ease: 'back.out(1.5)', clearProps: 'transform,opacity',
-      }, 0.35)
+      }, '<0.05')
   }, { dependencies: [bootReady, bootDone], scope: rootRef })
 
   const hasRes = resolution.w > 0 && resolution.h > 0
@@ -753,8 +754,13 @@ export default function CameraApp() {
           lines={bootLines}
           progress={bootProgress}
           error={webcamError}
+          modelFailed={modelFailed}
+          handoff={handoff}
+          launched={launched}
           onStart={requestStart}
           onRetry={requestStart}
+          onRetryModel={retryTracking}
+          onSkipModel={skipModel}
           onCancel={exitToLanding}
         />
       )}

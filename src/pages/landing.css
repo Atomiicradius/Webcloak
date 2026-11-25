@@ -6,9 +6,6 @@
 
 .lp {
   --lp-grid: rgba(158, 192, 255, 0.12);
-  /* Launch button: height scales with the viewport (68px at 1440x900) */
-  --btn-h: clamp(56px, 7.6svh, 72px);
-  --btn-w: clamp(300px, 27vw, 480px);
   position: relative;
   min-height: 100vh;
   overflow-x: clip;
@@ -91,9 +88,6 @@
    zones and drop out in priority order when the viewport is cramped (see
    the media queries below). */
 .lp-hero {
-  --D: min(88svh, 62vw);                    /* visible globe diameter */
-  --Dbox: calc(var(--D) / 0.9);             /* the SVG has a 5% margin around the rim */
-  --logo-w: min(44vw, 88svh, 1120px);       /* <= min(46vw, 88svh, 1120px) */
   /* Bust: base width (35vw, and <= 82svh tall at 1.327), a scale factor, and
      the position of its bubble's top-left corner relative to the original
      pin (bubble just under the wordmark). dx moves the pin LEFT, dy DOWN. */
@@ -102,16 +96,7 @@
   --bust-dx: calc(var(--D) * 0.14);    /* pin moved left, into the corridor between the ring and the button */
   --bust-dy: calc(var(--D) * 0.085);   /* ... and down, below the ring's front arc */
   --bust-w: calc(var(--bust-w0) * var(--bust-k));
-  --cx: 50%;
-  --cy: calc(50% - 1.5svh);
-  /* Ring: sized and placed from the globe, not the logo. Major axis 1.36x the
-     globe (both tips sweep past its silhouette), clamped to 96vw so a narrow
-     viewport never clips it; minor axis 0.30x the major; centre 4% of the
-     globe diameter below the globe centre. The SVG box is major / 0.8667. */
-  --ring-major: min(calc(var(--D) * 1.36), 96vw);
-  --ring: calc(var(--ring-major) / 0.8667);
-  --ring-top: calc(var(--cy) + var(--D) * 0.04);
-  --ring-left: var(--cx);
+  /* --D, --logo-w, --cx / --cy and the ring variables come from .scene (components/scene/scene.css) */
   --wm-half: calc(var(--logo-w) * 0.1);     /* half the wordmark's height */
   --gap: clamp(28px, 4svh, 48px);           /* kicker -> wordmark */
   --kh: clamp(22px, 3svh, 30px);            /* kicker line height */
@@ -125,34 +110,13 @@
     var(--bg-radial);
 }
 
-.lp-floor {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 32%;
-  -webkit-mask-image: linear-gradient(180deg, transparent, #000 35%);
-  mask-image: linear-gradient(180deg, transparent, #000 35%);
-}
 
 .lp-hero__stage {
   position: absolute;
   inset: 0;
 }
 
-.lp-hero__globe-wrap {
-  position: absolute;
-  top: var(--cy);
-  left: var(--cx);
-  width: var(--Dbox);
-  height: var(--Dbox);
-  margin: calc(var(--Dbox) / -2) 0 0 calc(var(--Dbox) / -2);
-}
 
-.lp-hero__globe {
-  width: 100%;
-  height: 100%;
-}
 
 /* ── Art layers (real images, screen-blended on the wrapper) ─────── */
 .lp-art {
@@ -287,63 +251,12 @@
   pointer-events: none;
 }
 
-/* ── Glowing ring (split: back half before the globe, front after logo) ── */
-.lp-ring {
-  position: absolute;
-  top: var(--ring-top, 50%);
-  left: var(--ring-left, 50%);
-  width: var(--ring);
-  height: var(--ring);
-  margin: calc(var(--ring) / -2) 0 0 calc(var(--ring) / -2);
-  mix-blend-mode: screen;
-  pointer-events: none;
-}
-
-.lp-ring__tilt {
-  position: absolute;
-  inset: 0;
-  transform: rotate(-15deg);
-  will-change: transform;
-}
-
-/* Static raster, so a CSS bloom costs nothing per frame */
-.lp-ring__glow {
-  filter: drop-shadow(0 0 6px rgba(158, 192, 255, 0.7));
-}
-
-.lp-ring__glow,
-.lp-ring__shine,
-.lp-ring__beads {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-.lp-ring__shine-path {
-  stroke-dasharray: 70 1070;
-  stroke-dashoffset: 70;
-}
 
 .lp-spark-pos {
   position: absolute;
 }
 
 /* ── Centre composition ───────────────────────────────────────────── */
-/* Dark halo behind the screen-blended logo so it keeps contrast over the
-   globe lines (screen can only lighten). */
-.lp-halo {
-  position: absolute;
-  top: var(--cy);
-  left: var(--cx);
-  width: calc(var(--logo-w) * 1.08);
-  height: calc(var(--logo-w) * 0.44);
-  margin: calc(var(--logo-w) * -0.22) 0 0 calc(var(--logo-w) * -0.54);
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(6, 12, 60, 0.85), rgba(6, 12, 60, 0));
-  pointer-events: none;
-}
 
 /* The 2:1 logo image has empty bands above (~29% of its height) and below
    (~35%) the wordmark; the margin puts the wordmark's centre on the origin. */
@@ -437,11 +350,6 @@
 
 /* Phones: the logo and launch button own the screen; art shrinks or hides */
 @media (max-width: 760px) {
-  .lp-hero {
-    --D: min(96vw, 70svh);
-    --logo-w: 94vw;
-  }
-
   /* the globe, logo and button own the phone width: no side decor, just a
      smaller bust cropped at the bottom-right as an accent */
   .lp-art--window,

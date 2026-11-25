@@ -1,0 +1,133 @@
+/* ═══════════════════════════════════════════════════════════════════
+   SCENE — the hero composition shared by the landing page (.lp-hero) and
+   the boot screen (.bt). Add the .scene class to the container and the
+   same globe, logo, ring and launch / progress pill land on the same
+   pixels at every viewport size.
+
+   One origin (--cx / --cy) = the container centre, nudged up by 1.5svh.
+   The globe is centred there at min(88svh, 62vw) so it always fits; the
+   glowing ring and logo halo share the origin (concentric).
+
+   The class names keep the lp- prefix of the landing page they came from.
+   GSAP owns transform on animated elements: static offsets use margins.
+   ═══════════════════════════════════════════════════════════════════ */
+
+.lp,
+.bt {
+  /* Launch button: height scales with the viewport (68px at 1440x900) */
+  --btn-h: clamp(56px, 7.6svh, 72px);
+  --btn-w: clamp(300px, 27vw, 480px);
+  --lp-grid: rgba(158, 192, 255, 0.12);
+}
+
+.scene {
+  --D: min(88svh, 62vw);                    /* visible globe diameter */
+  --Dbox: calc(var(--D) / 0.9);             /* the SVG has a 5% margin around the rim */
+  --logo-w: min(44vw, 88svh, 1120px);       /* <= min(46vw, 88svh, 1120px) */
+  --cx: 50%;
+  --cy: calc(50% - 1.5svh);
+  /* Ring: sized and placed from the globe, not the logo. Major axis 1.36x the
+     globe (both tips sweep past its silhouette), clamped to 96vw so a narrow
+     viewport never clips it; minor axis 0.30x the major; centre 4% of the
+     globe diameter below the globe centre. The SVG box is major / 0.8667. */
+  --ring-major: min(calc(var(--D) * 1.36), 96vw);
+  --ring: calc(var(--ring-major) / 0.8667);
+  --ring-top: calc(var(--cy) + var(--D) * 0.04);
+  --ring-left: var(--cx);
+  /* Launch pill: its centre line (the boot screen's progress bar sits on the
+     very same line, which is what lets the button morph into the bar). */
+  --cta-cy: calc(var(--cy) + var(--D) * 0.318 + 24px + var(--btn-h) / 2);
+  /* Boot screen: logo at 65% of the hero size, lifted 10% of the globe
+     diameter; progress bar geometry. The landing launch animation reads
+     these to land exactly where the boot screen starts. */
+  --boot-k: 0.65;
+  --boot-lift: 0.1;
+  --bar-w: min(clamp(420px, 40vw, 720px), 92vw);
+  --bar-h: calc(var(--btn-h) * 0.78);
+}
+
+/* Phones: the globe and logo own the width, the pill sits at 70% */
+@media (max-width: 760px) {
+  .scene {
+    --D: min(96vw, 70svh);
+    --logo-w: 94vw;
+    --cta-cy: 70%;
+  }
+}
+
+.lp-floor {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 32%;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 35%);
+  mask-image: linear-gradient(180deg, transparent, #000 35%);
+}
+
+.lp-hero__globe-wrap {
+  position: absolute;
+  top: var(--cy);
+  left: var(--cx);
+  width: var(--Dbox);
+  height: var(--Dbox);
+  margin: calc(var(--Dbox) / -2) 0 0 calc(var(--Dbox) / -2);
+}
+
+.lp-hero__globe {
+  width: 100%;
+  height: 100%;
+}
+
+/* ── Glowing ring (split: back half before the globe, front after logo) ── */
+.lp-ring {
+  position: absolute;
+  top: var(--ring-top, 50%);
+  left: var(--ring-left, 50%);
+  width: var(--ring);
+  height: var(--ring);
+  margin: calc(var(--ring) / -2) 0 0 calc(var(--ring) / -2);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.lp-ring__tilt {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-15deg);
+  will-change: transform;
+}
+
+/* Static raster, so a CSS bloom costs nothing per frame */
+.lp-ring__glow {
+  filter: drop-shadow(0 0 6px rgba(158, 192, 255, 0.7));
+}
+
+.lp-ring__glow,
+.lp-ring__shine,
+.lp-ring__beads {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.lp-ring__shine-path {
+  stroke-dasharray: 70 1070;
+  stroke-dashoffset: 70;
+}
+
+/* Dark halo behind the screen-blended logo so it keeps contrast over the
+   globe lines (screen can only lighten). */
+.lp-halo {
+  position: absolute;
+  top: var(--cy);
+  left: var(--cx);
+  width: calc(var(--logo-w) * 1.08);
+  height: calc(var(--logo-w) * 0.44);
+  margin: calc(var(--logo-w) * -0.22) 0 0 calc(var(--logo-w) * -0.54);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(6, 12, 60, 0.85), rgba(6, 12, 60, 0));
+  pointer-events: none;
+}

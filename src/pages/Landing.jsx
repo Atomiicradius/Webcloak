@@ -22,20 +22,20 @@ import gsap from 'gsap'
 import { useGSAP } from '@gsap/react'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { ScrollSmoother } from 'gsap/ScrollSmoother'
-import { MotionPathPlugin } from 'gsap/MotionPathPlugin'
 import { loadCameraApp } from '../routes.js'
 import {
   ChromeLogo, GridFloor, Sparkle, Ticker, WireGlobe,
 } from '../components/chrome/Decor.jsx'
 import { ART, floorY } from '../components/chrome/decorAssets.js'
 import LiquidBlob from './landing/LiquidBlob.jsx'
-import GlowRingHalf from './landing/GlowRing.jsx'
-import { RING_BEADS, RING_PATH } from './landing/ringGeometry.js'
+import GlowRingHalf from '../components/scene/GlowRing.jsx'
+import { animateRing } from '../components/scene/ringAnimation.js'
 import HowItWorks from './landing/HowItWorks.jsx'
 import FilterShowcase from './landing/FilterShowcase.jsx'
+import '../components/scene/scene.css'
 import './landing.css'
 
-gsap.registerPlugin(useGSAP, ScrollTrigger, ScrollSmoother, MotionPathPlugin)
+gsap.registerPlugin(useGSAP, ScrollTrigger, ScrollSmoother)
 
 const REPO_URL = 'https://github.com/Atomiicradius/Webcloack'
 
@@ -150,38 +150,9 @@ export default function Landing() {
         })
         // Glowing rings (hero + final CTA): precess the tilt (+/- 3deg) of both halves in
         // sync, a light streak travels each arc, beads ride the full loop
-        const ringRaw = MotionPathPlugin.cacheRawPathMeasurements(MotionPathPlugin.getRawPath(RING_PATH))
-        const animateRing = (scope, delay) => {
-          // precession: -15deg +/- 3deg (CSS holds the static -15deg)
-          gsap.fromTo(`${scope} .lp-ring__tilt`, { rotation: -18 }, {
-            rotation: -12, duration: 7.5, ease: 'sine.inOut', yoyo: true, repeat: -1,
-          })
-          gsap.utils.toArray(`${scope} .lp-ring__shine-path`).forEach((path, i) => {
-            gsap.fromTo(path, { strokeDashoffset: 70 }, {
-              strokeDashoffset: -1000, duration: 2.4, ease: 'power1.inOut', repeat: -1, repeatDelay: 2.4, delay: delay + i * 2.4,
-            })
-          })
-          RING_BEADS.forEach((bead, i) => {
-            const back = root.current.querySelector(`${scope} .lp-ring--back [data-bead="${i}"]`)
-            const front = root.current.querySelector(`${scope} .lp-ring--front [data-bead="${i}"]`)
-            if (!back || !front) return
-            const state = { p: bead.offset }
-            gsap.to(state, {
-              p: bead.offset + 1, duration: bead.speed, ease: 'none', repeat: -1,
-              onUpdate: () => {
-                const pt = MotionPathPlugin.getPositionOnPath(ringRaw, state.p % 1)
-                const t = `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`
-                const inFront = pt.y > 0
-                back.setAttribute('transform', t)
-                front.setAttribute('transform', t)
-                back.setAttribute('opacity', inFront ? 0 : 0.7)
-                front.setAttribute('opacity', inFront ? 1 : 0)
-              },
-            })
-          })
-        }
-        animateRing('.lp-hero', 2)
-        animateRing('.lp-final', 0.5)
+        // (shared with the boot screen: components/scene/ringAnimation.js)
+        animateRing(root.current, '.lp-hero', 2)
+        animateRing(root.current, '.lp-final', 0.5)
         // Art layers bob gently, out of phase. data-bob is a signed distance:
         // the bust and blob only bob DOWN, the window and sticker UP, always
         // away from the ring / logo, so no layer drifts into the clearance
@@ -319,29 +290,55 @@ export default function Landing() {
     return () => mm.revert()
   }, { scope: root })
 
-  // ── Launch: globe zooms, screen flashes white, then /app (boot) ──
+  // ── Launch ──
+  // Hero in view: one continuous move into the boot screen. The wordmark
+  // shrinks up, the launch pill morphs into the progress bar, the bust and
+  // side art fade; the globe, ring and floor already sit where the boot
+  // screen has them (shared .scene), so nothing else moves. The final frame
+  // IS the boot screen's first frame (it reads the same --boot-k / --boot-lift
+  // / --bar-w / --bar-h). Elsewhere on the page: a short white flash instead.
   const launch = contextSafe((e) => {
     if (launching.current) return
     launching.current = true
     loadCameraApp() // prefetch the chunk; starts no camera
-    const go = () => navigate('/app', { state: { launch: true } })
+    const go = (handoff) => navigate('/app', { state: { launch: true, handoff } })
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (reduce) {
-      go()
+      go(false)
       return
     }
+    const button = e.currentTarget
+    const hero = root.current.querySelector('.lp-hero')
     const heroVisible = window.scrollY < window.innerHeight * 0.6
-    const tl = gsap.timeline({ onComplete: go })
-    tl.to(e.currentTarget, { scale: 0.92, duration: 0.08, yoyo: true, repeat: 1, ease: 'power1.inOut' })
-    if (heroVisible) {
-      // (never fade the logo stage itself: opacity there would isolate the blend)
-      tl.to('.lp-kicker, .lp-hero__logo, .lp-hero .lp-ring, .lp-cta, .lp-nav', {
-        opacity: 0, scale: 1.15, duration: 0.35, ease: 'power2.in',
-      }, 0.05)
-        .to('.lp-hero__globe', { scale: 7, duration: 0.8, ease: 'power3.in' }, 0.05)
-        .to('.lp-art, .lp-sparks', { scale: 1.6, opacity: 0, duration: 0.6, ease: 'power2.in' }, 0.05)
+    if (!heroVisible || button.closest('.lp-final')) {
+      const tl = gsap.timeline({ onComplete: () => go(false) })
+      tl.to(button, { scale: 0.92, duration: 0.08, yoyo: true, repeat: 1, ease: 'power1.inOut' })
+        .to('.lp-flash', { opacity: 1, duration: 0.28, ease: 'power1.in' }, 0.1)
+      return
     }
-    tl.to('.lp-flash', { opacity: 1, duration: 0.28, ease: 'power1.in' }, heroVisible ? 0.55 : 0.1)
+
+    // Targets, measured from the same CSS the boot screen uses
+    const style = getComputedStyle(hero)
+    const k = parseFloat(style.getPropertyValue('--boot-k')) || 0.65
+    const lift = (parseFloat(style.getPropertyValue('--boot-lift')) || 0.1)
+      * hero.querySelector('.lp-hero__globe-wrap').offsetWidth * 0.9
+    const probe = document.createElement('div')
+    probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;width:var(--bar-w);height:var(--bar-h)'
+    hero.append(probe)
+    const bar = { w: probe.offsetWidth, h: probe.offsetHeight }
+    probe.remove()
+
+    const tl = gsap.timeline({ onComplete: () => go(true), defaults: { ease: 'power3.inOut' } })
+    tl.to(button, { scale: 0.94, duration: 0.08, yoyo: true, repeat: 1, ease: 'power1.inOut' })
+      // wordmark: shrink about its own centre line and lift (never fade the
+      // logo stage: opacity there would isolate the screen blend)
+      .to('.lp-hero__logo', { scale: k, y: -lift, transformOrigin: '50% 47%', duration: 0.75 }, 0.1)
+      .to('.lp-kicker, .lp-nav', { opacity: 0, duration: 0.3, ease: 'power2.in' }, 0.1)
+      .to('.lp-art, .lp-sparks', { opacity: 0, scale: 1.12, duration: 0.5, ease: 'power2.in' }, 0.1)
+      // pill -> bar: gloss gives way to the dark track, label fades
+      .set(button, { backgroundImage: 'none', backgroundColor: '#3452E8' }, 0.1)
+      .to(button, { color: 'rgba(255,255,255,0)', textShadow: '0 0 0 rgba(6,12,60,0)', duration: 0.2, ease: 'none' }, 0.1)
+      .to(button, { width: bar.w, height: bar.h, minHeight: bar.h, padding: 0, backgroundColor: '#07104A', duration: 0.65 }, 0.15)
   })
 
   const prefetch = () => { loadCameraApp() }
@@ -363,7 +360,7 @@ export default function Landing() {
 
       <main>
         {/* ── Hero ───────────────────────────────────────────────── */}
-        <section className="lp-hero" id="top" aria-labelledby="lp-title">
+        <section className="lp-hero scene" id="top" aria-labelledby="lp-title">
           <div className="lp-floor"><GridFloor /></div>
 
           <div className="lp-hero__stage">
