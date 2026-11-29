@@ -549,7 +549,24 @@
   line-height: 1.1;
 }
 
+.ap-glass__note--ok {
+  background: rgba(60, 220, 150, 0.35);
+}
+
+.ap-glass__bgrow {
+  display: flex;
+  gap: 8px;
+}
+
+.ap-glass__clear {
+  flex: 0 0 auto;
+  min-height: 46px;
+  padding-inline: 18px;
+  font-size: 14px;
+}
+
 .ap-glass__capture {
+  flex: 1;
   width: 100%;
   min-height: 46px;
   font-size: 14px;
@@ -863,7 +880,8 @@
     font-size: 19px;
   }
 
-  .ap-glass__capture {
+  .ap-glass__capture,
+  .ap-glass__clear {
     min-height: 40px;
   }
 

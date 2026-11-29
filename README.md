@@ -81,6 +81,7 @@ Filters live in one registry (`src/engine/filters.js`), so adding one is a shade
 - There is no backend and no account.
 - The hand-tracking model is downloaded once and then runs locally.
 - The camera starts only from a click, and its tracks are stopped when you leave.
+- The invisibility-cloak background you capture is kept only in this tab's session storage (so it survives reloads and page changes), is never uploaded, and is cleared when you close the tab.
 
 ---
 

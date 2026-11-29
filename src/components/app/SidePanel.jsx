@@ -21,6 +21,7 @@ function SidePanel({
   hasBgImage,
   canCapture,
   onCaptureBackground,
+  onClearBackground,
   onScreenshot,
   isRecording,
   canRecord,
@@ -46,16 +47,29 @@ function SidePanel({
         <p className="ap-glass__desc">{filter?.description.toLowerCase()}.</p>
         {isCloak && (
           <div className="ap-glass__bg">
-            {needsBg && <p className="ap-glass__note">no background yet. step out of frame, then capture.</p>}
-            <button
-              type="button"
-              className="ch-pill ch-pill--silver ap-glass__capture"
-              onClick={onCaptureBackground}
-              disabled={!canCapture}
-              aria-keyshortcuts="b"
-            >
-              {hasBgImage ? 'recapture background' : 'capture background'}
-            </button>
+            {needsBg && <p className="ap-glass__note">no background yet: capture</p>}
+            {hasBgImage && <p className="ap-glass__note ap-glass__note--ok">background saved · retake · clear</p>}
+            <div className="ap-glass__bgrow">
+              <button
+                type="button"
+                className="ch-pill ch-pill--silver ap-glass__capture"
+                onClick={onCaptureBackground}
+                disabled={!canCapture}
+                aria-keyshortcuts="b"
+              >
+                {hasBgImage ? 'retake' : 'capture background'}
+              </button>
+              {hasBgImage && (
+                <button
+                  type="button"
+                  className="ch-pill ch-pill--silver ap-glass__clear"
+                  onClick={onClearBackground}
+                  aria-keyshortcuts="x"
+                >
+                  clear
+                </button>
+              )}
+            </div>
           </div>
         )}
       </section>

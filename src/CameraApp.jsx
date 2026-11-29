@@ -21,6 +21,7 @@ import { FILTERS, getFilter } from './engine/filters.js'
 import { initAudio, destroyAudio } from './engine/audioEngine.js'
 import { live, ZERO_LEVELS } from './engine/liveState.js'
 import { setMirror } from './engine/mirror.js'
+import * as background from './engine/background.js'
 
 // Components
 import MagicCanvas from './components/MagicCanvas.jsx'
@@ -56,7 +57,8 @@ function readMirrorPref() {
 
 const SHORTCUTS = [
   [`1-${Math.min(FILTERS.length, 9)}`, 'select filter'],
-  ['b', 'capture background'],
+  ['b', 'capture / retake background'],
+  ['x', 'clear saved background'],
   ['s', 'snapshot'],
   ['r', 'start / stop recording'],
   ['w', 'wireframe on / off'],
@@ -84,6 +86,7 @@ export default function CameraApp() {
   const [isRecording, setIsRecording] = useState(false)
   const [recordStartedAt, setRecordStartedAt] = useState(null)
   const [bgImage, setBgImage] = useState(null)
+  const [bgSaved, setBgSaved] = useState(() => !!background.get())
   const [audioLevels, setAudioLevels] = useState(ZERO_LEVELS)
   const [handsCount, setHandsCount] = useState(0)
   const [toasts, setToasts] = useState([])
@@ -122,6 +125,7 @@ export default function CameraApp() {
   const maximizedRef = useRef(false)
   const taskbarRef = useRef(null)
   const launchedRef = useRef(launched)
+  const bgRawRef = useRef(null)   // raw, unmirrored background at its native size
 
   // ── Hooks ──────────────────────────────────────────────────────
   const {
@@ -276,10 +280,51 @@ export default function CameraApp() {
     bgCanvas.width = video.videoWidth
     bgCanvas.height = video.videoHeight
     const bgCtx = bgCanvas.getContext('2d')
-    bgCtx.drawImage(video, 0, 0)
+    bgCtx.drawImage(video, 0, 0) // raw frame: the mirror is applied at draw time
+    bgRawRef.current = bgCanvas
     setBgImage(bgCanvas)
+    background.set(bgCanvas)
     showToast('background captured', 'success')
   }, [videoRef, showToast])
+
+  const clearBackground = useCallback(() => {
+    if (!background.get()) return
+    background.clear()
+    showToast('background cleared', 'info')
+  }, [showToast])
+
+  // ── Saved background: load it (never touches the camera) ───────
+  const { w: camW, h: camH } = resolution
+  useEffect(() => background.subscribe((rec) => {
+    setBgSaved(!!rec)
+    if (!rec) {
+      bgRawRef.current = null
+      setBgImage(null)
+    }
+  }), [])
+
+  useEffect(() => {
+    if (activeFilter !== 'cloak') return
+    let cancelled = false
+    const apply = (raw) => {
+      const sw = raw.naturalWidth || raw.width
+      const sh = raw.naturalHeight || raw.height
+      setBgImage(background.fitToCamera(raw, sw, sh, camW, camH))
+    }
+    if (bgRawRef.current) {
+      apply(bgRawRef.current) // already loaded: re-fit to the camera size
+    } else {
+      const rec = background.get()
+      if (rec) {
+        background.decode(rec).then((img) => {
+          if (cancelled || !img || bgRawRef.current) return
+          bgRawRef.current = img
+          apply(img)
+        })
+      }
+    }
+    return () => { cancelled = true }
+  }, [activeFilter, camW, camH])
 
   // ── Screenshot ─────────────────────────────────────────────────
   const takeScreenshot = useCallback(() => {
@@ -555,6 +600,10 @@ export default function CameraApp() {
         case 'B':
           captureBackground()
           break
+        case 'x':
+        case 'X':
+          clearBackground()
+          break
         case 's':
         case 'S':
           takeScreenshot()
@@ -598,7 +647,7 @@ export default function CameraApp() {
 
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [showToast, captureBackground, takeScreenshot, toggleRecording, toggleAudio, toggleCamera, toggleMaximized])
+  }, [showToast, captureBackground, clearBackground, takeScreenshot, toggleRecording, toggleAudio, toggleCamera, toggleMaximized])
 
   // ── Boot tasks (real states only) ──────────────────────────────
   const modelState = !bootRequested ? 'pending' : trackingError ? 'fail' : isTrackingReady ? 'ok' : 'active'
@@ -729,9 +778,10 @@ export default function CameraApp() {
             onToggleWireframe={handleToggleWireframe}
             mirror={mirror}
             onToggleMirror={handleToggleMirror}
-            hasBgImage={!!bgImage}
+            hasBgImage={bgSaved}
             canCapture={isVideoReady}
             onCaptureBackground={captureBackground}
+            onClearBackground={clearBackground}
             onScreenshot={takeScreenshot}
             isRecording={isRecording}
             canRecord={isVideoReady}
